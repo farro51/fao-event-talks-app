@@ -590,6 +590,11 @@ body::after {
     border-color: rgba(255, 255, 255, 0.15);
 }
 
+.btn-card-action svg {
+    width: 16px;
+    height: 16px;
+}
+
 .btn-card-action.tweet:hover {
     color: var(--color-tweet);
     border-color: rgba(29, 155, 240, 0.3);
@@ -597,9 +602,13 @@ body::after {
 }
 
 .btn-card-action.tweet svg {
-    width: 16px;
-    height: 16px;
     fill: currentColor;
+}
+
+.btn-card-action.copy:hover {
+    color: var(--color-accent);
+    border-color: rgba(0, 229, 255, 0.3);
+    background: rgba(0, 229, 255, 0.08);
 }
 
 /* Card Content Styling */

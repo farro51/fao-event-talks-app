@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // DOM Elements
     const btnRefresh = document.getElementById('btn-refresh');
+    const btnExportCsv = document.getElementById('btn-export-csv');
     const lastUpdatedBadge = document.getElementById('last-updated-badge');
     const searchInput = document.getElementById('search-input');
     const filterButtons = document.querySelectorAll('.filter-btn');
@@ -43,6 +44,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Event Listeners
     btnRefresh.addEventListener('click', () => fetchReleases(true));
     btnRetry.addEventListener('click', () => fetchReleases(true));
+    if (btnExportCsv) {
+        btnExportCsv.addEventListener('click', exportToCSV);
+    }
     
     searchInput.addEventListener('input', (e) => {
         searchQuery = e.target.value.toLowerCase().trim();
@@ -243,6 +247,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="card-header">
                         <span class="type-badge ${update.typeKey}">${update.type}</span>
                         <div class="card-actions">
+                            <button class="btn-card-action copy" title="Copy plain text to clipboard">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                </svg>
+                            </button>
                             <button class="btn-card-action tweet" title="Tweet about this update">
                                 <svg viewBox="0 0 24 24">
                                     <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
@@ -254,6 +264,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         ${update.htmlContent}
                     </div>
                 `;
+
+                // Wire up copy button click
+                const btnCopy = card.querySelector('.copy');
+                btnCopy.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    copyToClipboard(update.textSummary);
+                });
 
                 // Wire up tweet button click
                 const btnTweet = card.querySelector('.tweet');
@@ -403,5 +420,103 @@ document.addEventListener('DOMContentLoaded', () => {
         toastTimeout = setTimeout(() => {
             toast.classList.add('hidden');
         }, 4000);
+    }
+
+    // Copy to Clipboard Utility
+    function copyToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text)
+                .then(() => {
+                    showToast("Copied to clipboard!");
+                })
+                .catch(err => {
+                    console.error("Failed to copy text: ", err);
+                    fallbackCopyToClipboard(text);
+                });
+        } else {
+            fallbackCopyToClipboard(text);
+        }
+    }
+
+    function fallbackCopyToClipboard(text) {
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+        textArea.style.position = "fixed";  // Avoid scrolling to bottom
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try {
+            const successful = document.execCommand('copy');
+            if (successful) {
+                showToast("Copied to clipboard!");
+            } else {
+                showToast("Failed to copy text.");
+            }
+        } catch (err) {
+            console.error("Fallback copy failed: ", err);
+            showToast("Failed to copy text.");
+        }
+        document.body.removeChild(textArea);
+    }
+
+    // Export to CSV Utility
+    function exportToCSV() {
+        if (filteredUpdates.length === 0) {
+            showToast("No updates to export!");
+            return;
+        }
+
+        // CSV Headers
+        const headers = ["Date", "Type", "Link", "Summary"];
+        
+        // Helper to escape CSV fields
+        const escapeCSV = (text) => {
+            if (text === null || text === undefined) return '""';
+            let stringVal = String(text);
+            stringVal = stringVal.replace(/"/g, '""');
+            if (stringVal.includes(',') || stringVal.includes('"') || stringVal.includes('\n') || stringVal.includes('\r')) {
+                return `"${stringVal}"`;
+            }
+            return stringVal;
+        };
+
+        // Generate rows
+        const rows = filteredUpdates.map(update => {
+            let url = update.link;
+            if (!url && update.id) {
+                const anchor = update.id.split('#')[1];
+                url = `https://cloud.google.com/bigquery/docs/release-notes#${anchor}`;
+            }
+            if (!url) {
+                url = "https://cloud.google.com/bigquery/docs/release-notes";
+            }
+
+            return [
+                escapeCSV(update.date),
+                escapeCSV(update.type),
+                escapeCSV(url),
+                escapeCSV(update.textSummary)
+            ].join(',');
+        });
+
+        // Combine headers and rows
+        const csvContent = [headers.join(','), ...rows].join('\n');
+        
+        // Create download link
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        
+        const filterPart = currentFilter !== 'all' ? `-${currentFilter}` : '';
+        const filename = `bigquery-releases${filterPart}.csv`;
+        link.setAttribute("download", filename);
+        link.style.visibility = 'hidden';
+        
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        showToast(`Exported ${filteredUpdates.length} updates to CSV!`);
     }
 });
