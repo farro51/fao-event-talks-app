@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Dashboard</title>
+    <meta name="description" content="A premium dashboard to browse, search, filter, and tweet the latest Google Cloud BigQuery release notes.">
+    <!-- Google Fonts: Inter & Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar or Header -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="logo-container">
+                    <svg class="logo" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2005/svg">
+                        <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="url(#blue-gradient)" />
+                        <path d="M2 17L12 22L22 17M2 12L12 17L22 12" stroke="url(#blue-gradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <defs>
+                            <linearGradient id="blue-gradient" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#00e5ff" />
+                                <stop offset="1" stop-color="#1a73e8" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1>BigQuery <span>Release Radar</span></h1>
+                    <p class="subtitle">Real-time Google Cloud BigQuery Updates</p>
+                </div>
+            </div>
+
+            <div class="header-controls">
+                <div class="last-updated-badge" id="last-updated-badge">
+                    Last updated: Checking...
+                </div>
+                <button class="btn btn-primary btn-refresh" id="btn-refresh" aria-label="Refresh release notes">
+                    <svg class="icon spinner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                    </svg>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Layout -->
+        <main class="app-main">
+            <!-- Filter Bar & Search -->
+            <section class="control-panel">
+                <div class="search-box">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="search-input" placeholder="Search updates by keywords (e.g. 'Vector', 'Gemini', 'SQL')..." aria-label="Search release notes">
+                </div>
+
+                <div class="filter-group-container">
+                    <div class="filter-scroll">
+                        <div class="filter-group" id="filter-type-group">
+                            <button class="filter-btn active" data-filter="all">All Updates</button>
+                            <button class="filter-btn" data-filter="feature">
+                                <span class="dot dot-feature"></span> Features
+                            </button>
+                            <button class="filter-btn" data-filter="change">
+                                <span class="dot dot-change"></span> Changes
+                            </button>
+                            <button class="filter-btn" data-filter="announcement">
+                                <span class="dot dot-announcement"></span> Announcements
+                            </button>
+                            <button class="filter-btn" data-filter="issue">
+                                <span class="dot dot-issue"></span> Issues / Deprecations
+                            </button>
+                        </div>
+                    </div>
+                    <div class="stats-badge" id="stats-badge">Showing 0 updates</div>
+                </div>
+            </section>
+
+            <!-- Content Area -->
+            <section class="content-panel">
+                <!-- Loading State -->
+                <div class="state-container loading-state" id="loading-state">
+                    <div class="loader">
+                        <div class="circle"></div>
+                        <div class="circle"></div>
+                    </div>
+                    <h3>Fetching latest release notes...</h3>
+                    <p>Connecting to Google Cloud RSS feed...</p>
+                </div>
+
+                <!-- Error State -->
+                <div class="state-container error-state hidden" id="error-state">
+                    <svg class="error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"></polygon>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <h3>Failed to load release notes</h3>
+                    <p id="error-message">Unknown error occurred</p>
+                    <button class="btn btn-secondary" id="btn-retry">Try Again</button>
+                </div>
+
+                <!-- Empty State -->
+                <div class="state-container empty-state hidden" id="empty-state">
+                    <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="8" y1="12" x2="16" y2="12"></line>
+                    </svg>
+                    <h3>No matching updates found</h3>
+                    <p>Try adjusting your search terms or filter selection.</p>
+                </div>
+
+                <!-- Release Notes Grid -->
+                <div class="release-timeline hidden" id="release-timeline">
+                    <!-- Dynamic updates loaded here -->
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Twitter Composer Modal (Premium Overlay) -->
+    <div class="modal-overlay hidden" id="tweet-modal">
+        <div class="modal-card">
+            <header class="modal-header">
+                <div class="modal-title">
+                    <svg class="tweet-brand-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                    </svg>
+                    <h2>Compose Tweet</h2>
+                </div>
+                <button class="btn-close" id="btn-close-modal" aria-label="Close modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </header>
+            <div class="modal-body">
+                <div class="selected-update-preview">
+                    <div class="preview-badge" id="modal-update-badge">Feature</div>
+                    <span class="preview-date" id="modal-update-date">June 25, 2026</span>
+                    <div class="preview-text" id="modal-update-text">
+                        Loading selected update details...
+                    </div>
+                </div>
+
+                <div class="tweet-composer-field">
+                    <label for="tweet-textarea">Tweet Text</label>
+                    <textarea id="tweet-textarea" rows="5" maxlength="280"></textarea>
+                    <div class="composer-info">
+                        <span class="char-counter" id="char-counter">0 / 280</span>
+                        <span class="warning-text hidden" id="char-warning">Nearing character limit!</span>
+                    </div>
+                </div>
+            </div>
+            <footer class="modal-footer">
+                <button class="btn btn-secondary" id="btn-cancel-tweet">Cancel</button>
+                <button class="btn btn-tweet" id="btn-send-tweet">
+                    <svg viewBox="0 0 24 24" fill="currentColor" class="btn-tweet-icon">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                    </svg>
+                    <span>Tweet Now</span>
+                </button>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div class="toast hidden" id="toast">
+        <span id="toast-message">Notification message</span>
+    </div>
+
+    <!-- Script -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
